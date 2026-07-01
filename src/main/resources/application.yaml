@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: chat
+    cli: false
+  datasource:
+    # url: jdbc:oracle:thin:@localhost:1521/XEPDB1
+    url: jdbc:oracle:thin:@//192.168.217.202:1521/KOPODA
+    driver-class-name: oracle.jdbc.OracleDriver
+    username: da2603
+    password: mukae03
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  ai:
+    openai:
+      # 1. OpenAI 플랫폼에서 발급받은 실제 유료 API 키(sk-...)를 환경변수에 주입합니다.
+      api-key: ${OPENAI_API_KEY}
+
+      # 2. GitHub 서버 경로(base-url) 관련 설정은 완전히 삭제하거나 주석 처리합니다.
+      chat:
+        # 3. 사용할 OpenAI의 공식 대화형 모델명을 입력합니다.
+        model: gpt-4o-mini
+    # Ollama 설정
+    ollama:
+      base-url: http://localhost:11434
+      init:
+        pull-model-strategy: when_missing
+      chat:
+        model: qwen2.5:3b
+
+logging:
+  level:
+    org.springframework.ai.chat.client.advisor: DEBUG

@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f0f2f5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-left h1 {
+            font-size: 18px;
+            color: #1a1a2e;
+        }
+
+        .badge {
+            background: #667eea;
+            color: white;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .username {
+            font-size: 14px;
+            color: #555;
+        }
+
+        .username strong {
+            color: #1a1a2e;
+        }
+
+        .logout-btn {
+            padding: 6px 14px;
+            background: transparent;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .logout-btn:hover {
+            border-color: #e74c3c;
+            color: #e74c3c;
+        }
+
+        .question-area {
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+            padding: 12px 24px;
+            flex-shrink: 0;
+        }
+
+        .question-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #555;
+            font-weight: 600;
+        }
+
+        .question-title {
+            white-space: nowrap;
+        }
+
+        .question-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+        }
+
+        .question-guide {
+            font-size: 12px;
+            color: #999;
+            font-weight: 400;
+            white-space: nowrap;
+        }
+
+        #deleteAllQuestionsBtn {
+            padding: 5px 10px;
+            border: 1px solid #e74c3c;
+            background: white;
+            color: #e74c3c;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        #deleteAllQuestionsBtn:hover {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .question-buttons {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        }
+
+        .question-btn {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            background: #f8f9ff;
+            color: #333;
+            border-radius: 16px;
+            font-size: 13px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+
+        .question-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+            background: #eef0ff;
+        }
+
+        .empty-question {
+            font-size: 13px;
+            color: #aaa;
+        }
+
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .message {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: 14px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: #667eea;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.assistant {
+            align-self: flex-start;
+            background: white;
+            color: #1a1a2e;
+            border: 1px solid #e8e8e8;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+
+        .message.assistant.streaming::after {
+            content: '▌';
+            animation: blink 0.7s infinite;
+            color: #667eea;
+        }
+
+        @keyframes blink {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0;
+            }
+        }
+
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #aaa;
+            gap: 8px;
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+        }
+
+        .empty-state p {
+            font-size: 15px;
+        }
+
+        .input-area {
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            padding: 16px 24px;
+            display: flex;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        #messageInput {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1.5px solid #ddd;
+            border-radius: 24px;
+            font-size: 14px;
+            resize: none;
+            height: 48px;
+            max-height: 120px;
+            overflow-y: auto;
+            outline: none;
+            transition: border-color 0.2s;
+            font-family: inherit;
+        }
+
+        #messageInput:focus {
+            border-color: #667eea;
+        }
+
+        #sendBtn {
+            width: 48px;
+            height: 48px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background 0.2s;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #sendBtn:hover:not(:disabled) {
+            background: #5a6fd6;
+        }
+
+        #sendBtn:disabled {
+            background: #bbb;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div class="header-left">
+        <h1>🤖 AI Chat</h1>
+        <span class="badge">Ollama</span>
+    </div>
+
+    <div class="header-right">
+        <span class="username">
+            안녕하세요, <strong th:text="${username}">사용자</strong>님
+        </span>
+
+        <form th:action="@{/logout}" method="post" style="margin:0">
+            <button type="submit" class="logout-btn">로그아웃</button>
+        </form>
+    </div>
+</header>
+
+<div class="question-area">
+    <div class="question-header">
+        <span class="question-title">⭐ 자주 쓰는 질문</span>
+
+        <div class="question-actions">
+            <span class="question-guide">같은 질문을 3번 이상 입력하면 자동으로 표시됩니다.</span>
+            <button id="deleteAllQuestionsBtn" type="button">전체 삭제</button>
+        </div>
+    </div>
+
+    <div id="questionButtons" class="question-buttons">
+        <span class="empty-question">질문을 불러오는 중...</span>
+    </div>
+</div>
+
+<div class="chat-container" id="chatContainer">
+    <div class="empty-state" id="emptyState">
+        <span class="icon">💬</span>
+        <p>AI에게 무엇이든 물어보세요!</p>
+    </div>
+</div>
+
+<div class="input-area">
+    <textarea id="messageInput"
+              placeholder="메시지를 입력하세요... (Shift+Enter: 줄바꿈, Enter: 전송)"></textarea>
+    <button id="sendBtn" title="전송">➤</button>
+</div>
+
+<script th:inline="javascript">
+    const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    const chatContainer = document.getElementById('chatContainer');
+    const messageInput = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const questionButtons = document.getElementById('questionButtons');
+    const deleteAllQuestionsBtn = document.getElementById('deleteAllQuestionsBtn');
+
+    let isStreaming = false;
+
+    function addMessage(role, text) {
+        const emptyState = document.getElementById('emptyState');
+
+        if (emptyState) {
+            emptyState.remove();
+        }
+
+        const div = document.createElement('div');
+        div.className = `message ${role}`;
+        div.textContent = text;
+
+        chatContainer.appendChild(div);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+
+        return div;
+    }
+
+    function resizeMessageInput() {
+        messageInput.style.height = '48px';
+        messageInput.style.height = Math.min(messageInput.scrollHeight, 120) + 'px';
+    }
+
+    async function loadQuestions() {
+        try {
+            const response = await fetch('/questions');
+
+            if (!response.ok) {
+                throw new Error(`질문 목록 조회 실패: ${response.status}`);
+            }
+
+            const questions = await response.json();
+            questionButtons.innerHTML = '';
+
+            if (!questions || questions.length === 0) {
+                questionButtons.innerHTML =
+                    '<span class="empty-question">아직 자주 쓰는 질문이 없습니다.</span>';
+                return;
+            }
+
+            questions.forEach(q => {
+                const button = document.createElement('button');
+                button.className = 'question-btn';
+                button.type = 'button';
+                button.textContent = q.title;
+                button.title = q.question;
+
+                button.onclick = function () {
+                    messageInput.value = q.question;
+                    resizeMessageInput();
+                    messageInput.focus();
+                };
+
+                questionButtons.appendChild(button);
+            });
+
+        } catch (err) {
+            console.error(err);
+            questionButtons.innerHTML =
+                '<span class="empty-question">질문 목록을 불러오지 못했습니다.</span>';
+        }
+    }
+
+    async function deleteAllQuestions() {
+        const ok = confirm('자주 쓰는 질문을 전체 삭제할까요?');
+
+        if (!ok) {
+            return;
+        }
+
+        try {
+            const response = await fetch('/questions', {
+                method: 'DELETE',
+                headers: {
+                    [csrfHeader]: csrfToken
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error(`전체 삭제 실패: ${response.status}`);
+            }
+
+            await loadQuestions();
+
+        } catch (err) {
+            alert('오류가 발생했습니다: ' + err.message);
+        }
+    }
+
+    async function sendMessage() {
+        const text = messageInput.value.trim();
+
+        if (!text || isStreaming) {
+            return;
+        }
+
+        isStreaming = true;
+        sendBtn.disabled = true;
+        messageInput.value = '';
+        messageInput.style.height = '48px';
+
+        addMessage('user', text);
+
+        const aiDiv = addMessage('assistant', '');
+        aiDiv.classList.add('streaming');
+
+        try {
+            const response = await fetch('/stream', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    [csrfHeader]: csrfToken
+                },
+                body: JSON.stringify({
+                    userPrompt: text,
+                    systemPrompt: null,
+                    chatOptions: null
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`서버 오류: ${response.status}`);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+
+                if (done) {
+                    break;
+                }
+
+                buffer += decoder.decode(value, { stream: true });
+
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+
+                for (const line of lines) {
+                    if (line.startsWith('data:')) {
+                        const data = line.slice(5).trim();
+
+                        if (data) {
+                            aiDiv.textContent += data;
+                            chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
+                    }
+                }
+            }
+
+            if (buffer.startsWith('data:')) {
+                const data = buffer.slice(5).trim();
+
+                if (data) {
+                    aiDiv.textContent += data;
+                    chatContainer.scrollTop = chatContainer.scrollHeight;
+                }
+            }
+
+        } catch (err) {
+            aiDiv.textContent = '오류가 발생했습니다: ' + err.message;
+
+        } finally {
+            aiDiv.classList.remove('streaming');
+            isStreaming = false;
+            sendBtn.disabled = false;
+
+            await loadQuestions();
+
+            messageInput.focus();
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+    }
+
+    messageInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    messageInput.addEventListener('input', resizeMessageInput);
+    sendBtn.addEventListener('click', sendMessage);
+    deleteAllQuestionsBtn.addEventListener('click', deleteAllQuestions);
+
+    loadQuestions();
+    messageInput.focus();
+</script>
+
+</body>
+</html>
